@@ -288,6 +288,41 @@ public abstract class AbstractExpressionTests {
 	}
 
 	/**
+	 * Evaluate the specified expression against the supplied root object and
+	 * verify that the evaluation performs exactly the expected number of tracked
+	 * operations.
+	 * <p>The expression is first evaluated with a maximum number of operations
+	 * of {@code expectedOperations + 1}, which must succeed, and then with a
+	 * maximum of {@code expectedOperations}, which must fail.
+	 * @param expression the expression to evaluate
+	 * @param rootObject the root object against which to evaluate the expression
+	 * @param expectedOperations the expected number of tracked operations
+	 */
+	protected void assertMaxOperations(String expression, Object rootObject, int expectedOperations) {
+		EvaluationContext evaluationContext = new StandardEvaluationContext();
+
+		Expression expr1 = createParser(expectedOperations + 1).parseExpression(expression);
+		expr1.getValue(evaluationContext, rootObject);
+
+		Expression expr2 = createParser(expectedOperations).parseExpression(expression);
+		try {
+			expr2.getValue(evaluationContext, rootObject);
+			fail("Should have failed with " + SpelMessage.MAX_OPERATIONS_EXCEEDED + " for expression '" +
+					expression + "'");
+		}
+		catch (SpelEvaluationException ex) {
+			assertEquals(SpelMessage.MAX_OPERATIONS_EXCEEDED, ex.getMessageCode());
+			assertArrayEquals("inserts", new Object[] {expectedOperations}, ex.getInserts());
+		}
+	}
+
+	private static ExpressionParser createParser(int maxOperations) {
+		int maxExpressionLength = new SpelParserConfiguration().getMaximumExpressionLength();
+		return new SpelExpressionParser(new SpelParserConfiguration(SpelCompilerMode.OFF, null,
+				false, false, Integer.MAX_VALUE, maxExpressionLength, maxOperations));
+	}
+
+	/**
 	 * Parse the specified expression and ensure the expected message comes out.
 	 * The message may have inserts and they will be checked if otherProperties is specified.
 	 * The first entry in otherProperties should always be the position.

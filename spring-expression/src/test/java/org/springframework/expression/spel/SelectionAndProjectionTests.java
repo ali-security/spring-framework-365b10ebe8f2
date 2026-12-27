@@ -18,6 +18,7 @@ package org.springframework.expression.spel;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +41,7 @@ import static org.junit.Assert.*;
  * @author Sam Brannen
  * @author Juergen Hoeller
  */
-public class SelectionAndProjectionTests {
+public class SelectionAndProjectionTests extends AbstractExpressionTests {
 
 	@Test
 	public void selectionWithList() throws Exception {
@@ -231,6 +232,33 @@ public class SelectionAndProjectionTests {
 		assertEquals("brown", colorsMap.keySet().iterator().next());
 	}
 
+	/**
+	 * The selection operators should track 1 operation for the selection itself
+	 * and 1 operation for each element processed, regardless of whether the
+	 * element matches the selection criteria.
+	 */
+	@Test
+	public void selectionTracksEachElement() {
+		String[] expressions = new String[] {
+			"#root.?[false]",
+			"#root.?[true]",
+			"#root.^[false]",
+			"#root.$[false]",
+			"#root.$[true]"
+		};
+		for (String expression : expressions) {
+			assertMaxOperations(expression, tenNumbers(), 11);
+			assertMaxOperations(expression, tenNumbers().toArray(new Integer[0]), 11);
+			assertMaxOperations(expression, tenNumbersMap(), 11);
+		}
+	}
+
+	@Test
+	public void selectFirstTracksElementsUntilFirstMatch() {
+		assertMaxOperations("#root.^[true]", tenNumbers(), 2);
+		assertMaxOperations("#root.^[true]", tenNumbersMap(), 2);
+	}
+
 	@Test
 	public void projectionWithList() throws Exception {
 		Expression expression = new SpelExpressionParser().parseRaw("#testList.![wrapper.value]");
@@ -287,6 +315,34 @@ public class SelectionAndProjectionTests {
 		assertEquals(new Integer(5), array[0]);
 		assertEquals(5.9f, array[1]);
 		assertEquals(new Integer(7), array[2]);
+	}
+
+	/**
+	 * The projection operator should track 1 operation for the projection itself
+	 * and 1 operation for each element processed.
+	 */
+	@Test
+	public void projectionTracksEachElement() {
+		assertMaxOperations("#root.![#this]", tenNumbers(), 11);
+		assertMaxOperations("#root.![#this]", tenNumbers().toArray(new Integer[0]), 11);
+		assertMaxOperations("#root.![#this]", tenNumbersMap(), 11);
+	}
+
+
+	private static List<Integer> tenNumbers() {
+		List<Integer> numbers = new ArrayList<Integer>();
+		for (int i = 1; i <= 10; i++) {
+			numbers.add(i);
+		}
+		return numbers;
+	}
+
+	private static Map<Integer, Integer> tenNumbersMap() {
+		Map<Integer, Integer> map = new LinkedHashMap<Integer, Integer>();
+		for (Integer number : tenNumbers()) {
+			map.put(number, number);
+		}
+		return map;
 	}
 
 
